@@ -64,6 +64,7 @@ const Game = (() => {
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('blur', () => input.clear());
 
     fade = 1; fadeTarget = 0; fadeSpeed = 0.55; // slow reveal into the title
@@ -129,6 +130,19 @@ const Game = (() => {
 
   function onKeyUp(e) {
     if (KEYMAP[e.code]) input.delete(KEYMAP[e.code]);
+  }
+
+  // click / tap begins from the title (and doubles as the audio-unlock gesture)
+  function onPointerDown() {
+    AudioSys.ensure();
+    if (state === 'title') {
+      state = 'play';
+      fade = 0.6; fadeTarget = 0; fadeSpeed = 0.7;
+    } else if (state === 'ending' && endT > 2.0) {
+      state = 'play';
+      fade = 0.4; fadeTarget = 0; fadeSpeed = 0.8;
+    }
+    window.focus();
   }
 
   // ---------- ending hook (called by Content) ----------
