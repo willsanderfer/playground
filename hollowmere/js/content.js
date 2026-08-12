@@ -46,7 +46,7 @@ const Content = (() => {
     for (let x = -4; x <= 4; x++) { if (x !== 0) wall(tx + x, ty - 3); }        // apse wall
     for (let y = -2; y <= 2; y++) { wall(tx - 4, ty + y); wall(tx + 4, ty + y); }
     for (let x = -4; x <= 4; x++) { if (x < -1 || x > 1) wall(tx + x, ty + 3); } // door gap south
-    a.obj('altar', tx, ty - 2, { solid: true });
+    a.obj('altar', tx, ty - 2, { solid: true, keep: true });
     a.obj('torch', tx - 2, ty - 2, {}); a.light(tx - 2, ty - 2, { r: 58, warm: true, emit: true });
     a.obj('torch', tx + 2, ty - 2, {}); a.light(tx + 2, ty - 2, { r: 58, warm: true, emit: true });
     a.inter('lore', tx - 2, ty + 1, { lore: 'chapel' }, a.obj('loreStone', tx - 2, ty + 1, { solid: true }));
@@ -61,7 +61,7 @@ const Content = (() => {
       const sy = ty + Math.round(Math.sin(th) * r);
       a.obj(a.rng.chance(0.5) ? 'menhir' : 'menhir2', sx, sy, { solid: true });
     }
-    a.obj('shrine', tx, ty, { solid: true });
+    a.obj('shrine', tx, ty, { solid: true, keep: true });
     a.light(tx, ty, { r: 44, warm: false });
     const ls = a.landSnap(tx, ty + 5);
     a.inter('lore', ls.x, ls.y, { lore: 'circle' }, a.obj('loreStone', ls.x, ls.y, { solid: true }));
@@ -95,15 +95,16 @@ const Content = (() => {
     for (let y = -2; y <= 2; y++)
       for (let x = -3; x <= 3; x++)
         if (a.rng.chance(0.7)) a.setG(tx + x, ty + y, 'grave');
-    a.obj('crypt', tx, ty - 1, { solid: true, footW: 2, footH: 1 });
+    a.obj('crypt', tx, ty - 1, { solid: true, keep: true, footW: 1, footH: 1 });
     a.obj('torch', tx - 2, ty, {}); a.light(tx - 2, ty, { r: 56, warm: true, emit: true });
     a.obj('torch', tx + 2, ty, {}); a.light(tx + 2, ty, { r: 56, warm: true, emit: true });
-    a.inter('lore', tx - 2, ty + 2, { lore: 'crypt' }, a.obj('loreStone', tx - 2, ty + 2, { solid: true }));
+    const ls = a.landSnap(tx - 2, ty + 2);
+    a.inter('lore', ls.x, ls.y, { lore: 'crypt' }, a.obj('loreStone', ls.x, ls.y, { solid: true }));
     a.obj('grave' + a.rng.int(0, 3), tx + 3, ty + 2, { solid: true });
   }
 
   function stampHut(a, tx, ty) {
-    a.obj('hut', tx, ty - 1, { solid: true, footW: 1, footH: 1 });
+    a.obj('hut', tx, ty - 1, { solid: true, keep: true, footW: 1, footH: 1 });
     const cs = a.landSnap(tx - 1, ty + 2);
     const cf = a.obj('campfireUnlit', cs.x, cs.y, {});
     a.inter('campfire', cs.x, cs.y, {}, cf);
@@ -121,16 +122,17 @@ const Content = (() => {
         const d = Math.hypot(x, y);
         if (a.rng.chance(0.9 - d * 0.3)) a.setG(tx + x, ty + y, 'path');
       }
-    a.obj('gallows', tx, ty, { solid: true, footW: 1, footH: 0 });
+    a.obj('gallows', tx, ty, { solid: true, keep: true, footW: 1, footH: 0 });
     a.obj('crowSit', tx + 1, ty - 2, { dy: -34 });
     a.obj('bones', tx - 2, ty + 1, {});
     a.obj('skull', tx + 2, ty + 2, {});
-    a.inter('lore', tx - 2, ty + 2, { lore: 'gallows' }, a.obj('loreStone', tx - 2, ty + 2, { solid: true }));
+    const ls = a.landSnap(tx - 2, ty + 2);
+    a.inter('lore', ls.x, ls.y, { lore: 'gallows' }, a.obj('loreStone', ls.x, ls.y, { solid: true }));
   }
 
   function stampStatue(a, tx, ty) {
     // (tx,ty) is a shallow-water tile near shore; statue stands in the water
-    a.obj('statueSunken', tx, ty, { solid: true });
+    a.obj('statueSunken', tx, ty, { solid: true, keep: true });
     a.obj('rockSmall', tx + 1, ty + 1, {});
     // lore stone on the nearest land tile
     const lt = a.nearestLand(tx, ty, 5);
@@ -141,24 +143,26 @@ const Content = (() => {
     for (let y = -2; y <= 2; y++)
       for (let x = -2; x <= 2; x++)
         a.setG(tx + x, ty + y, a.rng.chance(0.8) ? 'cobble' : 'path');
-    a.obj('well', tx, ty, { solid: true });
+    a.obj('well', tx, ty, { solid: true, keep: true });
     a.inter('lore', tx - 2, ty + 1, { lore: 'well' }, a.obj('loreStone', tx - 2, ty + 1, { solid: true }));
     a.inter('chest', tx + 2, ty + 1, { relic: 'well' }, a.obj('chest', tx + 2, ty + 1, {}));
     a.obj('rubble', tx + 2, ty - 2, {});
   }
 
   function stampBoneTree(a, tx, ty) {
-    a.obj('tree0', tx, ty, { solid: true });
+    a.obj('tree0', tx, ty, { solid: true, keep: true });
     const spots = [[-2, 0], [2, 1], [0, 2], [-1, -2], [2, -1], [-2, 2]];
     for (let i = 0; i < spots.length; i++) {
       a.obj(a.rng.chance(0.5) ? 'bones' : 'skull', tx + spots[i][0], ty + spots[i][1], {});
     }
-    a.inter('lore', tx - 2, ty + 2, { lore: 'boneTree' }, a.obj('loreStone', tx - 2, ty + 2, { solid: true }));
-    a.inter('chest', tx + 2, ty + 2, { relic: 'boneTree' }, a.obj('chest', tx + 2, ty + 2, {}));
+    const ls = a.landSnap(tx - 2, ty + 2);
+    a.inter('lore', ls.x, ls.y, { lore: 'boneTree' }, a.obj('loreStone', ls.x, ls.y, { solid: true }));
+    const hs = a.landSnap(tx + 2, ty + 2);
+    a.inter('chest', hs.x, hs.y, { relic: 'boneTree' }, a.obj('chest', hs.x, hs.y, {}));
   }
 
   function stampShack(a, tx, ty) {
-    a.obj('shack', tx, ty - 1, { solid: true, footW: 1, footH: 1 });
+    a.obj('shack', tx, ty - 1, { solid: true, keep: true, footW: 1, footH: 1 });
     const cs = a.landSnap(tx + 2, ty + 1);
     const cf = a.obj('campfireUnlit', cs.x, cs.y, {});
     a.inter('campfire', cs.x, cs.y, {}, cf);
@@ -172,14 +176,14 @@ const Content = (() => {
     for (let y = -1; y <= 1; y++)
       for (let x = -1; x <= 1; x++)
         a.setG(tx + x, ty + y, 'gravel');
-    a.obj('obelisk', tx, ty, { solid: true });
+    a.obj('obelisk', tx, ty, { solid: true, keep: true });
     a.light(tx, ty, { r: 48, warm: false });
     a.inter('lore', tx, ty + 2, { lore: 'obelisk' }, a.obj('loreStone', tx, ty + 2, { solid: true }));
     a.obj('rockBig', tx - 2, ty + 1, { solid: true });
   }
 
   function stampMarshShrine(a, tx, ty) {
-    a.obj('shrine', tx, ty, { solid: true });
+    a.obj('shrine', tx, ty, { solid: true, keep: true });
     a.light(tx, ty, { r: 46, warm: false });
     a.obj('grave2', tx - 2, ty + 1, { solid: true });
     a.obj('grave0', tx + 2, ty, { solid: true });

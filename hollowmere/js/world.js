@@ -69,7 +69,7 @@ const World = (() => {
     solid = new Uint8Array(MW * MH);
     foamMask = new Uint8Array(MW * MH);
     biome = new Uint8Array(MW * MH);
-    objects = []; inters = []; pois = []; pendingLights = [];
+    objects = []; inters = []; pois = []; pendingLights = []; claims.length = 0;
     chunkCache.clear(); chunkOrder.length = 0;
 
     genTerrain();
@@ -279,6 +279,7 @@ const World = (() => {
       dy: opts.dy || 0,
       animOff: (U.hash2i(px | 0, py | 0, 17) & 3),
       dead: false, ft: null,
+      keep: !!opts.keep,   // protected from reachability carving
     };
     if (opts.solid) {
       const tx = Math.floor(px / T), ty = Math.floor(py / T);
@@ -429,6 +430,7 @@ const World = (() => {
       },
       inter: (kind, tx, ty, data, objRef) => {
         const it = { kind, x: tx * T + 8, y: ty * T + 8, data: data || {}, used: false, obj: objRef || null };
+        if (objRef) objRef.keep = true; // never carve away an interactable's object
         inters.push(it);
         return it;
       },
@@ -438,10 +440,14 @@ const World = (() => {
     };
   }
 
+  const claims = []; // extra (non-POI) placements that must not overlap
   function placeOk(tx, ty, minDist) {
     if (!inMap(tx, ty) || tx < 12 || ty < 12 || tx > MW - 12 || ty > MH - 12) return false;
     for (const p of pois) {
       if (U.dist2(p.tx, p.ty, tx, ty) < minDist * minDist) return false;
+    }
+    for (const c of claims) {
+      if (U.dist2(c.tx, c.ty, tx, ty) < 64) return false; // 8 tiles apart
     }
     return true;
   }
@@ -520,6 +526,7 @@ const World = (() => {
     for (const key of ['wild1', 'wild2']) {
       const s = findSpot('open');
       if (!s) continue;
+      claims.push(s);
       clearRadius(s.tx, s.ty, 2);
       api.inter('lore', s.tx, s.ty, { lore: key }, api.obj('loreStone', s.tx, s.ty, { solid: true }));
       if (key === 'wild1') api.obj('rockSmall', s.tx + 1, s.ty, {});
@@ -528,6 +535,7 @@ const World = (() => {
     for (let i = 0; i < 2; i++) {
       const s = findSpot('open');
       if (!s) continue;
+      claims.push(s);
       clearRadius(s.tx, s.ty, 2);
       const cf = api.obj('campfireUnlit', s.tx, s.ty, {});
       api.inter('campfire', s.tx, s.ty, {}, cf);
@@ -608,17 +616,20 @@ const World = (() => {
     const g0 = ground[i];
     if (g0 === GID.waterD) ground[i] = GID.waterS;      // ford: deep -> shallow
     else if (g0 === GID.cliffTop || g0 === GID.cliffFace) ground[i] = GID.rock;
-    // kill solid objects on this tile
+    // kill solid obstacles on this tile — but never a POI centerpiece
+    // or an interactable's own stone/chest (keep-flagged)
+    let keptSolid = false;
     for (const o of objects) {
-      if (o.ft && !o.dead && o.ft.includes(i)) {
-        o.dead = true;
-        for (const t of o.ft) {
-          // only clear; terrain solidity restored below
-          solid[t] = 0;
-        }
+      if (!o.ft || o.dead) continue;
+      if (!o.ft.includes(i)) continue;
+      if (o.keep) { keptSolid = true; continue; }
+      o.dead = true;
+      for (const t of o.ft) {
+        // only clear; terrain solidity restored below
+        solid[t] = 0;
       }
     }
-    solid[i] = terrainSolid(ground[i]) ? 1 : 0;
+    solid[i] = (keptSolid || terrainSolid(ground[i])) ? 1 : 0;
   }
 
   function carvePathTo(tx, ty, dstX, dstY) {
@@ -647,7 +658,9 @@ const World = (() => {
         const w = nearestWalkable(tgt.tx, tgt.ty, 4);
         if (!w || !reach[idx(w.x, w.y)]) {
           allOk = false;
-          carvePathTo(tgt.tx, tgt.ty, stx, sty);
+          // carve from the walkable pocket beside the target, not through
+          // the target itself (its own object must survive)
+          carvePathTo(w ? w.x : tgt.tx, w ? w.y : tgt.ty, stx, sty);
         }
       }
       if (allOk) break;
@@ -710,13 +723,19 @@ const World = (() => {
   function getChunk(ccx, ccy) {
     const key = ccy * CW + ccx;
     let c = chunkCache.get(key);
-    if (!c) {
+    if (c) {
+      // touch-on-access so visible chunks are never the eviction victim
+      const at = chunkOrder.indexOf(key);
+      if (at !== chunkOrder.length - 1) {
+        chunkOrder.splice(at, 1);
+        chunkOrder.push(key);
+      }
+    } else {
       c = renderChunk(ccx, ccy);
       chunkCache.set(key, c);
       chunkOrder.push(key);
       if (chunkOrder.length > CHUNK_MAX) {
-        const old = chunkOrder.shift();
-        if (old !== key) chunkCache.delete(old);
+        chunkCache.delete(chunkOrder.shift());
       }
     }
     return c;

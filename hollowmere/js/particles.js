@@ -23,6 +23,30 @@ const FX = (() => {
   let fogA, fogB;
   let emitT = 0, moteT = 0, flyT = 0;
 
+  // precomputed alpha ramps — no per-frame rgba string building
+  const STEPS = 14;
+  function ramp(r, g, b, maxA) {
+    const out = new Array(STEPS + 1);
+    for (let i = 0; i <= STEPS; i++) {
+      out[i] = 'rgba(' + r + ',' + g + ',' + b + ',' + (maxA * i / STEPS).toFixed(3) + ')';
+    }
+    return out;
+  }
+  // index a ramp by fraction 0..1 of its max alpha
+  function pick(rampArr, frac) {
+    let i = (frac * STEPS + 0.5) | 0;
+    if (i < 0) i = 0; else if (i > STEPS) i = STEPS;
+    return rampArr[i];
+  }
+  const RAMP = {
+    ring: ramp(150, 190, 205, 0.35),
+    splash: ramp(160, 195, 210, 0.7),
+    mote: ramp(140, 150, 170, 0.22),
+    emberHot: ramp(255, 190, 110, 0.85),
+    emberCool: ramp(232, 120, 50, 0.85),
+    firefly: ramp(190, 230, 190, 0.55),
+  };
+
   // crow flyover
   const crowState = { on: false, x: 0, y: 0, vx: 0, flap: 0, timer: 14 };
 
@@ -178,8 +202,7 @@ const FX = (() => {
   function draw(g, camX, camY) {
     for (const r of rings) {
       if (!r.on) continue;
-      const a = 0.35 * (1 - r.t / r.life);
-      g.strokeStyle = 'rgba(150,190,205,' + a.toFixed(3) + ')';
+      g.strokeStyle = pick(RAMP.ring, 1 - r.t / r.life);
       g.lineWidth = 1;
       g.beginPath();
       g.ellipse(Math.round(r.x - camX), Math.round(r.y - camY), r.r, r.r * 0.45, 0, 0, Math.PI * 2);
@@ -191,10 +214,10 @@ const FX = (() => {
       if (sx < -4 || sy < -4 || sx > W + 4 || sy > H + 4) continue;
       const k = p.t / p.life;
       if (p.type === TYPE.SPLASH) {
-        g.fillStyle = 'rgba(160,195,210,' + (0.7 * (1 - k)).toFixed(3) + ')';
+        g.fillStyle = pick(RAMP.splash, 1 - k);
         g.fillRect(sx, sy, 1, 1);
       } else if (p.type === TYPE.MOTE) {
-        g.fillStyle = 'rgba(140,150,170,' + (0.22 * Math.sin(Math.PI * Math.min(1, k * 1.2))).toFixed(3) + ')';
+        g.fillStyle = pick(RAMP.mote, Math.sin(Math.PI * Math.min(1, k * 1.2)));
         g.fillRect(sx, sy, 1, 1);
       }
     }
@@ -209,15 +232,13 @@ const FX = (() => {
       if (sx < -4 || sy < -4 || sx > W + 4 || sy > H + 4) continue;
       const k = p.t / p.life;
       if (p.type === TYPE.EMBER) {
-        const a = 0.85 * (1 - k);
-        g.fillStyle = k < 0.4 ? 'rgba(255,190,110,' + a.toFixed(3) + ')'
-                              : 'rgba(232,120,50,' + a.toFixed(3) + ')';
+        g.fillStyle = pick(k < 0.4 ? RAMP.emberHot : RAMP.emberCool, 1 - k);
         g.fillRect(sx, sy, 1, 1);
       } else if (p.type === TYPE.FIREFLY) {
         const blink = 0.5 + 0.5 * Math.sin(p.t * 5 + p.seed * 3);
-        const a = 0.55 * blink * Math.sin(Math.PI * Math.min(1, k * 1.1));
-        if (a > 0.04) {
-          g.fillStyle = 'rgba(190,230,190,' + a.toFixed(3) + ')';
+        const frac = blink * Math.sin(Math.PI * Math.min(1, k * 1.1));
+        if (frac > 0.08) {
+          g.fillStyle = pick(RAMP.firefly, frac);
           g.fillRect(sx, sy, 1, 1);
         }
       }
